@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Noise Studio</title>
+    <link rel="icon" type="image/png" href="media/icon.png">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Barra de carga inicial -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <h2>Generando miniaturas...</h2>
+            <div class="loading-progress">
+                <div class="loading-bar" id="loading-bar"></div>
+            </div>
+            <p id="loading-text">0%</p>
+        </div>
+    </div>
+
+    <!-- Top Bar -->
+    <header class="top-bar">
+        <div class="top-bar-left">
+            <img src="media/icon.png" alt="Noise Studio" class="logo-icon">
+            <span class="app-title">Noise Studio</span>
+        </div>
+        <div class="top-bar-center">
+            <div class="monitor">
+                <i class="fas fa-tachometer-alt"></i>
+                <span id="fps-counter">FPS: --</span>
+            </div>
+            <div class="monitor">
+                <i class="fas fa-memory"></i>
+                <span id="memory-counter">Mem: --</span>
+            </div>
+        </div>
+        <div class="top-bar-right">
+            <button class="icon-btn" id="settings-btn" title="Configuración">
+                <i class="fas fa-cog"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Contenedor principal con paneles -->
+    <div class="main-container">
+        <!-- Splitter vertical principal -->
+        <div class="split-container split-horizontal">
+            <!-- Panel izquierdo (Sidebar + Opciones) -->
+            <div class="panel-left">
+                <div class="split-container split-vertical">
+                    <!-- Sidebar: Selector de ruidos -->
+                    <div class="panel sidebar" id="sidebar-panel">
+                        <div class="panel-header">
+                            <i class="fas fa-layer-group"></i>
+                            <span>Generadores</span>
+                        </div>
+                        <div class="search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="noise-search" placeholder="Buscar generador...">
+                        </div>
+                        <div class="noise-list" id="noise-list">
+                            <!-- Las tarjetas se generan dinámicamente -->
+                        </div>
+                    </div>
+                    
+                    <!-- Splitter horizontal -->
+                     
+                    <div class="splitter split-horizontal-handle" id="splitter-left"></div>
+                    
+                    <!-- Panel de opciones -->
+                    <div class="panel options-panel" id="options-panel">
+                        <div class="panel-header">
+                            <i class="fas fa-sliders-h"></i>
+                            <span>Opciones</span>
+                        </div>
+                        <div class="options-content" id="options-content">
+                            <div class="empty-state">
+                                <i class="fas fa-hand-pointer"></i>
+                                <p>Selecciona un generador de ruido</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Splitter vertical -->
+            <div class="splitter split-vertical-handle" id="splitter-main"></div>
+            
+            <!-- Panel derecho (Preview + Export) -->
+            <div class="panel-right">
+                <div class="split-container split-vertical">
+                    <!-- Panel de previsualización -->
+                    <div class="panel preview-panel" id="preview-panel">
+                        <div class="panel-header">
+                            <i class="fas fa-eye"></i>
+                            <span>Previsualización</span>
+                            <div class="preview-controls">
+                                <button class="icon-btn small" id="realtime-toggle" title="Activar/Desactivar tiempo real">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                                <button class="icon-btn small" id="refresh-preview" title="Recargar previsualización">
+                                    <i class="fas fa-redo"></i>
+                                </button>
+                                <button class="icon-btn small" id="reset-view" title="Resetear vista">
+                                    <i class="fas fa-compress-arrows-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="preview-container" id="preview-container">
+                            <canvas id="preview-canvas"></canvas>
+                            <div class="zoom-info" id="zoom-info">Zoom: 100%</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Splitter horizontal -->
+                    <div class="splitter split-horizontal-handle" id="splitter-right"></div>
+                    
+                    <!-- Panel de exportación -->
+                    <div class="panel export-panel" id="export-panel">
+                        <div class="panel-header">
+                            <i class="fas fa-download"></i>
+                            <span>Exportación</span>
+                        </div>
+                        <div class="export-content">
+                            <!-- Resolución -->
+                            <div class="export-section">
+                                <label class="section-label">
+                                    <i class="fas fa-expand"></i>
+                                    Resolución
+                                </label>
+                                <div class="resolution-presets">
+                                    <button class="preset-btn" data-res="64">64p</button>
+                                    <button class="preset-btn" data-res="128">128p</button>
+                                    <button class="preset-btn" data-res="256">256p</button>
+                                    <button class="preset-btn" data-res="512">512p</button>
+                                    <button class="preset-btn" data-res="1024">1K</button>
+                                    <button class="preset-btn" data-res="2048">2K</button>
+                                    <button class="preset-btn" data-res="4096">4K</button>
+                                    <button class="preset-btn" data-res="8192">8K</button>
+                                    <button class="preset-btn" data-res="16384">16K</button>
+                                    <button class="preset-btn" data-res="22000">21K</button>
+                                </div>
+                                <div class="custom-resolution">
+                                    <label>Personalizado:</label>
+                                    <input type="number" id="custom-width" placeholder="Ancho" min="1" max="22000" value="1024">
+                                    <span>×</span>
+                                    <input type="number" id="custom-height" placeholder="Alto" min="1" max="22000" value="1024">
+                                </div>
+                            </div>
+                            
+                            <!-- Formato -->
+                            <div class="export-section">
+                                <label class="section-label">
+                                    <i class="fas fa-file-image"></i>
+                                    Formato
+                                </label>
+                                <div class="format-buttons">
+                                    <button class="format-btn active" data-format="png">PNG</button>
+                                    <button class="format-btn" data-format="jpg">JPG</button>
+                                    <button class="format-btn" data-format="bmp">BMP</button>
+                                </div>
+                            </div>
+                            
+                            <!-- Canales -->
+                            <div class="export-section">
+                                <label class="section-label">
+                                    <i class="fas fa-palette"></i>
+                                    Canales
+                                </label>
+                                <div class="channel-checkboxes">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="channel-r" checked>
+                                        <span class="checkmark red"></span>
+                                        <span>Rojo</span>
+                                    </label>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="channel-g" checked>
+                                        <span class="checkmark green"></span>
+                                        <span>Verde</span>
+                                    </label>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="channel-b" checked>
+                                        <span class="checkmark blue"></span>
+                                        <span>Azul</span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <!-- Configuración -->
+                            <div class="export-section config-buttons">
+                                <button class="btn secondary" id="export-config-btn">
+                                    <i class="fas fa-file-export"></i>
+                                    Exportar JSON
+                                </button>
+                                <button class="btn secondary" id="import-config-btn">
+                                    <i class="fas fa-file-import"></i>
+                                    Importar JSON
+                                </button>
+                                <input type="file" id="config-file-input" accept=".json" hidden>
+                            </div>
+                            
+                            <!-- Barra de progreso -->
+                            <div class="export-progress" id="export-progress" style="display: none;">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="progress-fill"></div>
+                                </div>
+                                <span id="progress-text">0%</span>
+                            </div>
+                            
+                            <!-- Botón exportar -->
+                            <button class="btn primary export-btn" id="export-btn">
+                                <i class="fas fa-download"></i>
+                                Exportar Imagen
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de configuración -->
+    <div class="modal" id="settings-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-cog"></i> Configuración</h2>
+                <button class="close-btn" id="close-settings">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="setting-item">
+                    <label>
+                        <i class="fas fa-expand"></i>
+                        Resolución de previsualización
+                    </label>
+                    <select id="preview-resolution">
+                        <option value="256">256×256</option>
+                        <option value="512" selected>512×512</option>
+                        <option value="1024">1024×1024</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label>
+                        <i class="fas fa-bolt"></i>
+                        Resolución en tiempo real
+                    </label>
+                    <select id="realtime-resolution">
+                        <option value="128">128×128 (Rápido)</option>
+                        <option value="256" selected>256×256</option>
+                        <option value="512">512×512 (Lento)</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label>
+                        <i class="fas fa-clock"></i>
+                        Intervalo de actualización (ms)
+                    </label>
+                    <div class="slider-with-value">
+                        <input type="range" id="update-interval" min="50" max="1000" value="200" step="50">
+                        <span id="update-interval-value">200ms</span>
+                    </div>
+                </div>
+                <div class="setting-item">
+                    <label>
+                        <i class="fas fa-palette"></i>
+                        Color de acento
+                    </label>
+                    <div class="color-picker">
+                        <input type="color" id="accent-color" value="#9b59b6">
+                        <span id="accent-color-value">#9b59b6</span>
+                    </div>
+                </div>
+                <div class="privacy-notice">
+                    <i class="fas fa-shield-alt"></i>
+                    <p><strong>Aviso de privacidad:</strong> Solo se guarda configuración local en cookies del navegador. No hay servicios de terceros.</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn secondary" id="reset-settings">Restablecer</button>
+                <button class="btn primary" id="save-settings">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/utils/cookies.js"></script>
+    <script src="js/utils/monitor.js"></script>
+    <script src="js/utils/splitters.js"></script>
+    <script src="js/utils/ui.js"></script>
+    <script src="js/noise-api.js"></script>
+    <script src="js/generators/perlin.js"></script>
+    <script src="js/generators/simplex.js"></script>
+    <script src="js/generators/voronoi.js"></script>
+    <script src="js/generators/random.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
