@@ -45,9 +45,18 @@
 
     function colorGroup() {
         return {
-            title: 'Canales de Color',
+            title: 'Color',
             icon: 'fa-palette',
+            tab: 'color',
             parameters: [
+                { key: 'colorMode', type: 'select', label: 'Modo de color', default: 'mono', values: ['mono', 'ramp', 'channels'], choices: [{ value: 'mono', label: 'Monocromo (canales)' }, { value: 'ramp', label: 'Rampa de color' }, { value: 'channels', label: 'Rampa por canal (RGB)' }], structural: true, icon: 'fa-palette' },
+                { key: 'ramp', type: 'ramp', label: 'Rampa de color', default: NoiseCore.DEFAULT_RAMP, visible: o => o.colorMode === 'ramp' },
+                { key: 'redRamp', type: 'ramp', label: 'Rampa roja', default: NoiseCore.DEFAULT_RED_RAMP, visible: o => o.colorMode === 'channels' },
+                { key: 'greenRamp', type: 'ramp', label: 'Rampa verde', default: NoiseCore.DEFAULT_GREEN_RAMP, visible: o => o.colorMode === 'channels' },
+                { key: 'blueRamp', type: 'ramp', label: 'Rampa azul', default: NoiseCore.DEFAULT_BLUE_RAMP, visible: o => o.colorMode === 'channels' },
+                { key: 'rampReverse', type: 'checkbox', label: 'Invertir rampa', default: false, visible: o => o.colorMode !== 'mono' },
+                { key: 'gamma', type: 'slider', label: 'Gamma', min: 0.1, max: 5, step: 0.05, default: 1, icon: 'fa-adjust' },
+                { key: 'contrast', type: 'slider', label: 'Contraste', min: -0.5, max: 1, step: 0.05, default: 0, icon: 'fa-circle-half-stroke' },
                 { key: 'grayscale', type: 'checkbox', label: 'Escala de grises', default: false },
                 { key: 'redChannel', type: 'checkbox', label: 'Canal Rojo', default: true },
                 { key: 'greenChannel', type: 'checkbox', label: 'Canal Verde', default: true },

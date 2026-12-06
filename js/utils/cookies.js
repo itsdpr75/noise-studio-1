@@ -95,7 +95,7 @@
             width > 22000 || height > 22000) {
             throw new Error('Resolución de exportación inválida');
         }
-        if (!['png', 'jpg', 'bmp'].includes(format)) throw new Error('Formato de exportación inválido');
+        if (!['png', 'jpg', 'bmp', 'webp', 'tga'].includes(format)) throw new Error('Formato de exportación inválido');
         if (!channels || ![channels.r, channels.g, channels.b].every(value => typeof value === 'boolean') ||
             (!channels.r && !channels.g && !channels.b)) {
             throw new Error('Canales de exportación inválidos');

@@ -128,51 +128,272 @@
 
         buildOptionsPanel(generator) {
             const container = document.createElement('div');
+            const groupsByTab = new Map();
             for (const groupDefinition of generator.getParameterGroups()) {
-                const group = this.createOptionGroup(groupDefinition.title, groupDefinition.icon);
-                for (const parameter of groupDefinition.parameters) {
-                    const id = `opt-${generator.info.id}-${parameter.key}`;
-                    const onChange = value => {
-                        generator.options[parameter.key] = value;
-                        if (parameter.structural) this.updateOptionsVisibility(generator);
-                        root.NoiseAPI.requestUpdate();
-                    };
-                    let control;
-                    if (parameter.type === 'checkbox') {
-                        control = this.createCheckbox({ ...parameter, id, checked: generator.options[parameter.key], onChange });
-                    } else if (parameter.type === 'select') {
-                        control = this.createSelect({
-                            ...parameter, id, options: parameter.choices,
-                            value: generator.options[parameter.key], onChange
-                        });
-                    } else if (parameter.type === 'seed') {
-                        control = document.createElement('div');
-                        const slider = this.createSlider({
-                            ...parameter, id, value: generator.options[parameter.key], onChange
-                        });
-                        const randomButton = document.createElement('button');
-                        randomButton.type = 'button';
-                        randomButton.className = 'btn secondary seed-button';
-                        randomButton.innerHTML = '<i class="fas fa-dice"></i> Semilla aleatoria';
-                        randomButton.addEventListener('click', () => {
-                            const value = Math.floor(Math.random() * (parameter.max - parameter.min + 1)) + parameter.min;
-                            slider.setValue(value);
-                            onChange(value);
-                        });
-                        control.appendChild(slider);
-                        control.appendChild(randomButton);
-                    } else {
-                        control = this.createSlider({
-                            ...parameter, id, value: generator.options[parameter.key], onChange
-                        });
-                    }
-                    control.dataset.optionKey = parameter.key;
-                    control.hidden = Boolean(parameter.visible && !parameter.visible(generator.options));
-                    group.appendChild(control);
-                }
-                container.appendChild(group);
+                const tab = groupDefinition.tab || 'noise';
+                if (!groupsByTab.has(tab)) groupsByTab.set(tab, []);
+                groupsByTab.get(tab).push(groupDefinition);
             }
+            const tabLabels = { noise: ['Ruido', 'fa-wave-square'], color: ['Color', 'fa-palette'], presets: ['Presets', 'fa-bookmark'] };
+            if (groupsByTab.size > 1) {
+                const tabBar = document.createElement('div');
+                tabBar.className = 'options-tabs';
+                tabBar.setAttribute('role', 'tablist');
+                for (const tab of groupsByTab.keys()) {
+                    const [label, icon] = tabLabels[tab] || [tab, 'fa-cog'];
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'options-tab';
+                    button.dataset.tab = tab;
+                    button.setAttribute('role', 'tab');
+                    button.innerHTML = `<i class="fas ${icon}"></i> ${label}`;
+                    button.addEventListener('click', () => this.selectOptionsTab(tab));
+                    tabBar.appendChild(button);
+                }
+                container.appendChild(tabBar);
+            }
+            for (const [tab, groupDefinitions] of groupsByTab) {
+                const tabContent = document.createElement('div');
+                tabContent.className = 'options-tab-content';
+                tabContent.dataset.tab = tab;
+                for (const groupDefinition of groupDefinitions) {
+                    tabContent.appendChild(this.buildOptionGroup(generator, groupDefinition));
+                }
+                container.appendChild(tabContent);
+            }
+            const activeTab = groupsByTab.has(this.optionsTab) ? this.optionsTab : groupsByTab.keys().next().value;
+            this.applyOptionsTab(container, activeTab);
             return container;
+        },
+
+        buildOptionGroup(generator, groupDefinition) {
+            const group = this.createOptionGroup(groupDefinition.title, groupDefinition.icon);
+            for (const parameter of groupDefinition.parameters) {
+                const id = `opt-${generator.info.id}-${parameter.key}`;
+                const onChange = value => {
+                    generator.options[parameter.key] = value;
+                    if (parameter.structural) this.updateOptionsVisibility(generator);
+                    root.NoiseAPI.requestUpdate();
+                };
+                let control;
+                if (parameter.type === 'checkbox') {
+                    control = this.createCheckbox({ ...parameter, id, checked: generator.options[parameter.key], onChange });
+                } else if (parameter.type === 'select') {
+                    control = this.createSelect({
+                        ...parameter, id, options: parameter.choices,
+                        value: generator.options[parameter.key], onChange
+                    });
+                } else if (parameter.type === 'seed') {
+                    control = document.createElement('div');
+                    const slider = this.createSlider({
+                        ...parameter, id, value: generator.options[parameter.key], onChange
+                    });
+                    const randomButton = document.createElement('button');
+                    randomButton.type = 'button';
+                    randomButton.className = 'btn secondary seed-button';
+                    randomButton.innerHTML = '<i class="fas fa-dice"></i> Semilla aleatoria';
+                    randomButton.addEventListener('click', () => {
+                        const value = Math.floor(Math.random() * (parameter.max - parameter.min + 1)) + parameter.min;
+                        slider.setValue(value);
+                        onChange(value);
+                    });
+                    control.appendChild(slider);
+                    control.appendChild(randomButton);
+                } else if (parameter.type === 'ramp') {
+                    control = this.createRamp({
+                        ...parameter, id, value: generator.options[parameter.key], onChange
+                    });
+                } else {
+                    control = this.createSlider({
+                        ...parameter, id, value: generator.options[parameter.key], onChange
+                    });
+                }
+                control.dataset.optionKey = parameter.key;
+                control.hidden = Boolean(parameter.visible && !parameter.visible(generator.options));
+                group.appendChild(control);
+            }
+            return group;
+        },
+
+        selectOptionsTab(tab) {
+            this.optionsTab = tab;
+            const container = document.getElementById('options-content');
+            if (container) this.applyOptionsTab(container, tab);
+        },
+
+        applyOptionsTab(container, tab) {
+            container.querySelectorAll('.options-tab').forEach(button => {
+                const active = button.dataset.tab === tab;
+                button.classList.toggle('active', active);
+                button.setAttribute('aria-selected', String(active));
+            });
+            container.querySelectorAll('.options-tab-content').forEach(content => {
+                content.hidden = content.dataset.tab !== tab;
+            });
+        },
+
+        rampGradient(stops) {
+            const ramp = NoiseCore.sanitizeRamp(stops);
+            return `linear-gradient(90deg, ${ramp.map(stop =>
+                `${stop.color} ${(stop.position * 100).toFixed(1)}%`).join(', ')})`;
+        },
+
+        createRamp(options) {
+            const { id, label, value, onChange } = options;
+            const container = document.createElement('div');
+            container.className = 'option-control';
+            const labelElement = document.createElement('div');
+            labelElement.className = 'option-label';
+            const caption = document.createElement('span');
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-palette';
+            caption.appendChild(icon);
+            caption.appendChild(document.createTextNode(` ${label}`));
+            labelElement.appendChild(caption);
+
+            const bar = document.createElement('button');
+            bar.type = 'button';
+            bar.className = 'ramp-bar';
+            if (id) bar.id = id;
+            bar.title = 'Clic para editar las paradas';
+            let stops = NoiseCore.sanitizeRamp(value);
+            bar.style.background = this.rampGradient(stops);
+
+            const row = document.createElement('div');
+            row.className = 'ramp-row';
+            const preset = document.createElement('select');
+            preset.className = 'option-select ramp-preset';
+            preset.setAttribute('aria-label', 'Paleta predefinida');
+            const emptyOption = document.createElement('option');
+            emptyOption.value = '';
+            emptyOption.textContent = 'Paleta…';
+            preset.appendChild(emptyOption);
+            const names = {
+                gray: 'Gris', viridis: 'Viridis', magma: 'Magma', terrain: 'Terreno',
+                fire: 'Fuego', ice: 'Hielo', copper: 'Cobre', pastel: 'Pastel'
+            };
+            for (const key of Object.keys(NoiseCore.PALETTES)) {
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = names[key] || key;
+                preset.appendChild(option);
+            }
+            const editButton = document.createElement('button');
+            editButton.type = 'button';
+            editButton.className = 'btn secondary ramp-edit-btn';
+            editButton.innerHTML = '<i class="fas fa-sliders-h"></i> Editar';
+
+            const apply = (next, emit = true) => {
+                stops = NoiseCore.sanitizeRamp(next);
+                bar.style.background = this.rampGradient(stops);
+                if (emit) onChange(stops.map(stop => ({ ...stop })));
+            };
+            preset.addEventListener('change', () => {
+                if (!preset.value) return;
+                apply(NoiseCore.PALETTES[preset.value].map(stop => ({ ...stop })));
+            });
+            const openEditor = () => this.openRampEditor(stops, next => {
+                preset.value = '';
+                apply(next);
+            });
+            bar.addEventListener('click', openEditor);
+            editButton.addEventListener('click', openEditor);
+
+            row.appendChild(preset);
+            row.appendChild(editButton);
+            container.appendChild(labelElement);
+            container.appendChild(bar);
+            container.appendChild(row);
+            return container;
+        },
+
+        openRampEditor(stops, onApply) {
+            const modal = document.createElement('div');
+            modal.className = 'modal active';
+            modal.style.zIndex = '10002';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.innerHTML = `
+                <div class="modal-content ramp-editor">
+                    <div class="modal-header"><h2><i class="fas fa-palette"></i> Editar rampa</h2><button class="close-btn" aria-label="Cerrar">&times;</button></div>
+                    <div class="modal-body">
+                        <div class="ramp-preview"></div>
+                        <div class="ramp-stops"></div>
+                        <button type="button" class="btn secondary ramp-add"><i class="fas fa-plus"></i> Añadir parada</button>
+                    </div>
+                    <div class="modal-footer"><button class="btn primary ramp-done">Listo</button></div>
+                </div>`;
+            document.body.appendChild(modal);
+            let current = stops.map(stop => ({ ...stop }));
+            const preview = modal.querySelector('.ramp-preview');
+            const list = modal.querySelector('.ramp-stops');
+            const render = () => {
+                preview.style.background = this.rampGradient(current);
+                list.replaceChildren();
+                current.forEach((stop, index) => {
+                    const row = document.createElement('div');
+                    row.className = 'ramp-stop-row';
+                    const color = document.createElement('input');
+                    color.type = 'color';
+                    color.value = stop.color;
+                    color.setAttribute('aria-label', `Color de la parada ${index + 1}`);
+                    const position = document.createElement('input');
+                    position.type = 'number';
+                    position.min = 0;
+                    position.max = 1;
+                    position.step = 0.01;
+                    position.value = stop.position;
+                    position.setAttribute('aria-label', `Posición de la parada ${index + 1}`);
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'icon-btn small';
+                    remove.innerHTML = '<i class="fas fa-trash"></i>';
+                    remove.setAttribute('aria-label', 'Eliminar parada');
+                    remove.disabled = current.length <= 2;
+                    color.addEventListener('input', () => {
+                        current[index].color = color.value;
+                        update();
+                    });
+                    position.addEventListener('input', () => {
+                        const parsed = Number(position.value);
+                        if (Number.isFinite(parsed)) {
+                            current[index].position = Math.max(0, Math.min(1, parsed));
+                            update();
+                        }
+                    });
+                    remove.addEventListener('click', () => {
+                        current.splice(index, 1);
+                        update();
+                    });
+                    row.appendChild(color);
+                    row.appendChild(position);
+                    row.appendChild(remove);
+                    list.appendChild(row);
+                });
+            };
+            const update = () => {
+                current = NoiseCore.sanitizeRamp(current);
+                onApply(current.map(stop => ({ ...stop })));
+                render();
+            };
+            const close = () => {
+                modal.remove();
+                document.removeEventListener('keydown', onKeyDown);
+            };
+            const onKeyDown = event => {
+                if (event.key === 'Escape') close();
+            };
+            document.addEventListener('keydown', onKeyDown);
+            modal.querySelector('.ramp-add').addEventListener('click', () => {
+                current.push({ position: 0.5, color: '#ffffff' });
+                update();
+            });
+            modal.querySelector('.close-btn').addEventListener('click', close);
+            modal.querySelector('.ramp-done').addEventListener('click', close);
+            modal.addEventListener('click', event => {
+                if (event.target === modal) close();
+            });
+            render();
         },
 
         /* Mantiene los controles montados y solo alterna su visibilidad:

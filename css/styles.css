@@ -711,6 +711,124 @@ html, body {
     border-color: var(--accent-color);
 }
 
+/* Pestañas del panel de opciones */
+.options-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.options-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.options-tab:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.options-tab.active {
+    background: var(--accent-color);
+    border-color: var(--accent-color);
+    color: white;
+}
+
+.options-tab.active i {
+    color: var(--bg-primary);
+}
+
+/* Rampas de color */
+.ramp-bar {
+    width: 100%;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+}
+
+.ramp-bar:hover {
+    border-color: var(--accent-color);
+}
+
+.ramp-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.ramp-preset {
+    flex: 1;
+}
+
+.ramp-edit-btn {
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+}
+
+.ramp-editor {
+    max-width: 560px;
+}
+
+.ramp-preview {
+    height: 44px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-sm);
+}
+
+.ramp-stops {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.ramp-stop-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ramp-stop-row input[type="color"] {
+    width: 48px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+.ramp-stop-row input[type="number"] {
+    width: 90px;
+    padding: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-sm);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.ramp-add {
+    width: 100%;
+}
+
 /* ============================================
    PANEL DE PREVISUALIZACIÓN
    ============================================ */

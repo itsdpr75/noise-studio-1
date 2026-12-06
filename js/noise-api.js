@@ -9,6 +9,7 @@
         state: {
             realtimeEnabled: true,
             mosaic: false,
+            offsetView: false,
             isGenerating: false,
             updatePending: false,
             lastUpdate: 0,
@@ -25,6 +26,7 @@
             this.previewCanvas = document.getElementById('preview-canvas');
             this.syncRealtimeButton();
             this.syncMosaicButton();
+            this.syncOffsetButton();
         },
 
         register(generator) {
@@ -103,6 +105,7 @@
                 ? AppConfig.get('previewResolution')
                 : AppConfig.get('realtimeResolution');
             const mosaic = this.state.mosaic;
+            const offsetView = this.state.offsetView;
             const tileResolution = mosaic ? Math.max(1, Math.round(resolution / 3)) : resolution;
             const controller = new AbortController();
             this.state.previewController = controller;
@@ -144,6 +147,22 @@
                     }
                     context.imageSmoothingEnabled = true;
                     context.drawImage(mosaicCanvas, 0, 0, resolution, resolution);
+                } else if (offsetView) {
+                    const tileCanvas = document.createElement('canvas');
+                    tileCanvas.width = tileResolution;
+                    tileCanvas.height = tileResolution;
+                    tileCanvas.getContext('2d').putImageData(tileData, 0, 0);
+                    // Desplazar medio tile: la costura queda en el centro del canvas.
+                    const half = Math.floor(resolution / 2);
+                    for (let row = -1; row <= 0; row++) {
+                        for (let column = -1; column <= 0; column++) {
+                            context.drawImage(
+                                tileCanvas,
+                                half + column * resolution,
+                                half + row * resolution
+                            );
+                        }
+                    }
                 } else {
                     context.putImageData(tileData, 0, 0);
                 }
@@ -197,7 +216,9 @@
 
         toggleMosaic() {
             this.state.mosaic = !this.state.mosaic;
+            if (this.state.mosaic) this.state.offsetView = false;
             this.syncMosaicButton();
+            this.syncOffsetButton();
             this.generatePreview();
             return this.state.mosaic;
         },
@@ -207,6 +228,22 @@
             if (!button) return;
             button.classList.toggle('active', this.state.mosaic);
             button.setAttribute('aria-pressed', String(this.state.mosaic));
+        },
+
+        toggleOffset() {
+            this.state.offsetView = !this.state.offsetView;
+            if (this.state.offsetView) this.state.mosaic = false;
+            this.syncOffsetButton();
+            this.syncMosaicButton();
+            this.generatePreview();
+            return this.state.offsetView;
+        },
+
+        syncOffsetButton() {
+            const button = document.getElementById('offset-toggle');
+            if (!button) return;
+            button.classList.toggle('active', this.state.offsetView);
+            button.setAttribute('aria-pressed', String(this.state.offsetView));
         },
 
         getCurrentConfig() {

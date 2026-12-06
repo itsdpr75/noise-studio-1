@@ -568,11 +568,12 @@
     }
 
     function fillScalar(sampler, width, height, options, data, onProgress) {
+        const colorizer = C.createColorizer(options);
         for (let y = 0; y < height; y++) {
             const v = y / height;
             for (let x = 0; x < width; x++) {
                 const value = sampler(x / width, v);
-                C.writeScalar(data, (y * width + x) * 4, (value + 1) / 2, options);
+                colorizer.write(data, (y * width + x) * 4, (value + 1) / 2);
             }
             if (onProgress && (y % 8 === 0 || y === height - 1)) onProgress((y + 1) / height);
         }
@@ -653,6 +654,7 @@
         const cellsX = baseDensity;
         const cellsY = Math.max(1, Math.round(baseDensity * height / width));
         const antiAlias = Math.max(0.001, Math.min(0.1, 1.5 * Math.max(cellsX / width, cellsY / height)));
+        const colorizer = C.createColorizer(options);
         for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
                 let u = x / width + options.offsetX * OFFSET_SCALE;
@@ -683,7 +685,7 @@
                 } else {
                     value = Math.min(1, result.f1 * 2);
                 }
-                C.writeScalar(data, index, value, options);
+                colorizer.write(data, index, value);
             }
             if (onProgress && (y % 4 === 0 || y === height - 1)) onProgress((y + 1) / height);
         }
@@ -788,8 +790,9 @@
             }
         }
         const smoothed = blurRandom(base, width, height, Math.floor(options.smoothness), options.tileable);
+        const colorizer = C.createColorizer(options);
         for (let i = 0; i < count; i++) {
-            C.writeScalar(data, i * 4, smoothed[i], options);
+            colorizer.write(data, i * 4, smoothed[i]);
             if (onProgress && i % 16384 < 1) onProgress((i + 1) / count);
         }
         if (onProgress) onProgress(1);
