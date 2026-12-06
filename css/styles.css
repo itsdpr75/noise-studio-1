@@ -60,6 +60,7 @@ html, body {
     background: var(--bg-primary);
     color: var(--text-primary);
     overflow: hidden;
+    overflow: clip;
 }
 
 /* ============================================
@@ -79,7 +80,7 @@ html, body {
     transition: opacity 0.5s ease, visibility 0.5s ease;
 }
 
-.loading-screen.hidden {
+.loading-screen.is-hidden {
     opacity: 0;
     visibility: hidden;
 }
@@ -130,6 +131,27 @@ html, body {
 .loading-content p {
     color: var(--text-secondary);
     font-size: 0.9rem;
+}
+
+.loading-privacy {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    max-width: 400px;
+    margin: 24px auto 0;
+    padding: 12px 16px;
+    background: var(--bg-secondary);
+    border-left: 3px solid var(--info);
+    border-radius: var(--border-radius-sm);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    text-align: left;
+}
+
+.loading-privacy i {
+    color: var(--info);
+    margin-top: 2px;
 }
 
 /* ============================================
@@ -224,6 +246,10 @@ html, body {
     color: white;
 }
 
+.icon-btn.active i {
+    color: var(--bg-primary);
+}
+
 /* ============================================
    CONTENEDOR PRINCIPAL Y PANELES
    ============================================ */
@@ -285,12 +311,14 @@ html, body {
 
 .splitter.split-horizontal-handle {
     width: var(--splitter-size);
+    flex: 0 0 var(--splitter-size);
     cursor: col-resize;
     margin: 0 2px;
 }
 
 .splitter.split-vertical-handle {
     height: var(--splitter-size);
+    flex: 0 0 var(--splitter-size);
     cursor: row-resize;
     margin: 2px 0;
 }
@@ -334,7 +362,7 @@ html, body {
     flex-shrink: 0;
 }
 
-.panel-header i {
+.panel-header > i {
     color: var(--accent-color);
     font-size: 1rem;
 }
@@ -389,16 +417,20 @@ html, body {
 .noise-list {
     flex: 1;
     overflow-y: auto;
-    padding: 12px;
+    padding: 10px;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
     align-content: start;
 }
 
 /* Tarjeta de generador */
 .noise-card {
     background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    min-width: 0;
     border-radius: var(--border-radius-sm);
     padding: 8px;
     cursor: pointer;
@@ -441,7 +473,7 @@ html, body {
 
 .noise-card-name {
     font-weight: 600;
-    font-size: 0.8rem;
+    font-size: 0.7rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -603,6 +635,7 @@ html, body {
 
 /* Checkbox */
 .checkbox-control {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -611,7 +644,19 @@ html, body {
 }
 
 .checkbox-control input {
-    display: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.checkbox-control input:focus-visible + .checkmark,
+.checkbox-label input:focus-visible + .checkmark {
+    outline: 2px solid var(--accent-light);
+    outline-offset: 2px;
 }
 
 .checkmark {
@@ -683,6 +728,7 @@ html, body {
     flex: 1;
     position: relative;
     overflow: hidden;
+    touch-action: none;
     background: 
         linear-gradient(45deg, #2a2a30 25%, transparent 25%),
         linear-gradient(-45deg, #2a2a30 25%, transparent 25%),
@@ -764,6 +810,22 @@ html, body {
     grid-template-columns: repeat(5, 1fr);
     gap: 8px;
     margin-bottom: 12px;
+}
+
+.resolution-warning {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--warning);
+    background: rgba(243, 156, 18, 0.08);
+    border-radius: var(--border-radius-sm);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    line-height: 1.45;
+}
+
+.resolution-warning.is-critical {
+    border-left-color: var(--error);
+    background: rgba(231, 76, 60, 0.08);
 }
 
 .preset-btn {
@@ -852,6 +914,7 @@ html, body {
 }
 
 .checkbox-label {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -861,7 +924,13 @@ html, body {
 }
 
 .checkbox-label input {
-    display: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
 }
 
 .checkbox-label .checkmark {
@@ -908,6 +977,12 @@ html, body {
     align-items: center;
     gap: 12px;
     margin-bottom: 16px;
+}
+
+.export-cancel-btn {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    font-size: 0.8rem;
 }
 
 .progress-bar {
@@ -1215,9 +1290,17 @@ html, body {
     .resolution-presets {
         grid-template-columns: repeat(4, 1fr);
     }
+
+    .noise-list {
+        grid-template-columns: repeat(3, 1fr);
+    }
 }
 
 @media (max-width: 768px) {
+    .noise-list {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
     .main-container .split-container.split-horizontal {
         flex-direction: column;
     }
@@ -1240,9 +1323,68 @@ html, body {
 }
 
 /* ============================================
+   NOTIFICACIONES Y CONTROLES AUXILIARES
+   ============================================ */
+#toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.toast {
+    --toast-color: var(--info);
+    background: var(--bg-secondary);
+    border-left: 4px solid var(--toast-color);
+    padding: 14px 20px;
+    border-radius: 0 8px 8px 0;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 250px;
+    max-width: min(440px, calc(100vw - 40px));
+    animation: slideIn 0.3s ease;
+}
+
+.toast i { color: var(--toast-color); font-size: 1.2rem; }
+.toast span { color: var(--text-primary); font-size: 0.9rem; }
+.toast-success { --toast-color: var(--success); }
+.toast-error { --toast-color: var(--error); }
+.toast-warning { --toast-color: var(--warning); }
+.toast-leaving { animation: slideOut 0.3s ease forwards; }
+
+@keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slideOut {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(100%); opacity: 0; }
+}
+
+.seed-button {
+    width: 100%;
+    margin-top: 8px;
+}
+
+.confirm-content { max-width: 400px; }
+.confirm-message { color: var(--text-secondary); line-height: 1.5; }
+.btn:disabled { opacity: 0.55; cursor: wait; pointer-events: none; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--accent-light);
+    outline-offset: 2px;
+}
+
+/* ============================================
    UTILIDADES
    ============================================ */
-.hidden {
+.hidden,
+[hidden] {
     display: none !important;
 }
 

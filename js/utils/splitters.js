@@ -1,174 +1,117 @@
-/**
- * Sistema de splitters para paneles ajustables
- * Permite redimensionar paneles arrastrando
- */
+/* Splitters accesibles mediante Pointer Events, con captura y soporte táctil. */
+(function (root) {
+    'use strict';
 
-const SplitterSystem = {
-    // Estado de los splitters
-    isDragging: false,
-    activeSplitter: null,
-    startPos: 0,
-    startSize: 0,
-    container: null,
-    direction: 'horizontal', // 'horizontal' (left-right) o 'vertical' (arriba-abajo)
+    const SplitterSystem = {
+        active: null,
 
-    /**
-     * Inicializa todos los splitters
-     */
-    init() {
-        // Splitter principal vertical (entre panel izquierdo y derecho)
-        this.setupSplitter('splitter-main', {
-            direction: 'horizontal',
-            minSize: 250,
-            maxSize: 800,
-            panelSelector: '.panel-left',
-            containerSelector: '.main-container'
-        });
-
-        // Splitter horizontal izquierdo (entre sidebar y opciones)
-        this.setupSplitter('splitter-left', {
-            direction: 'vertical',
-            minSize: 150,
-            maxSize: 500,
-            panelSelector: '#sidebar-panel',
-            containerSelector: '.panel-left'
-        });
-
-        // Splitter horizontal derecho (entre preview y export)
-        this.setupSplitter('splitter-right', {
-            direction: 'vertical',
-            minSize: 200,
-            maxSize: 700,
-            panelSelector: '#preview-panel',
-            containerSelector: '.panel-right'
-        });
-
-        // Eventos globales
-        document.addEventListener('mousemove', (e) => this.onMouseMove(e));
-        document.addEventListener('mouseup', () => this.onMouseUp());
-    },
-
-    /**
-     * Configura un splitter individual
-     */
-    setupSplitter(id, options) {
-        const splitter = document.getElementById(id);
-        if (!splitter) return;
-
-        const panel = document.querySelector(options.panelSelector);
-        const container = document.querySelector(options.containerSelector);
-        if (!panel || !container) return;
-
-        splitter.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            this.startDrag(e, {
-                splitter,
-                panel,
-                container,
-                direction: options.direction,
-                minSize: options.minSize,
-                maxSize: options.maxSize
+        init() {
+            this.setupSplitter('splitter-main', {
+                direction: 'horizontal', minSize: 250, maxSize: 800,
+                panelSelector: '.panel-left', containerSelector: '.main-container', settingKey: 'left'
             });
-        });
-
-        // Touch support
-        splitter.addEventListener('touchstart', (e) => {
-            const touch = e.touches[0];
-            this.startDrag({
-                clientX: touch.clientX,
-                clientY: touch.clientY,
-                preventDefault: () => e.preventDefault()
-            }, {
-                splitter,
-                panel,
-                container,
-                direction: options.direction,
-                minSize: options.minSize,
-                maxSize: options.maxSize
+            this.setupSplitter('splitter-left', {
+                direction: 'vertical', minSize: 150, maxSize: 500,
+                panelSelector: '#sidebar-panel', containerSelector: '.panel-left', settingKey: 'sidebarHeight'
             });
-        });
-    },
+            this.setupSplitter('splitter-right', {
+                direction: 'vertical', minSize: 200, maxSize: 700,
+                panelSelector: '#preview-panel', containerSelector: '.panel-right', settingKey: 'previewHeight'
+            });
+            this.applySavedSizes();
+        },
 
-    /**
-     * Inicia el arrastre
-     */
-    startDrag(e, config) {
-        this.isDragging = true;
-        this.activeSplitter = config;
-        this.direction = config.direction;
-        this.container = config.container;
-        this.splitter = config.splitter;
+        setupSplitter(id, options) {
+            const splitter = document.getElementById(id);
+            const panel = document.querySelector(options.panelSelector);
+            const container = document.querySelector(options.containerSelector);
+            if (!splitter || !panel || !container) return;
+            const config = { ...options, splitter, panel, container };
+            splitter.addEventListener('pointerdown', event => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                const direction = id === 'splitter-main' && window.innerWidth <= 768
+                    ? 'vertical'
+                    : config.direction;
+                const rect = panel.getBoundingClientRect();
+                this.active = {
+                    ...config,
+                    direction,
+                    pointerId: event.pointerId,
+                    startPosition: direction === 'horizontal' ? event.clientX : event.clientY,
+                    startSize: direction === 'horizontal' ? rect.width : rect.height
+                };
+                splitter.setPointerCapture(event.pointerId);
+                splitter.classList.add('dragging');
+                document.body.style.cursor = direction === 'horizontal' ? 'col-resize' : 'row-resize';
+                document.body.style.userSelect = 'none';
+            });
+            splitter.addEventListener('pointermove', event => {
+                if (!this.active || this.active.pointerId !== event.pointerId) return;
+                this.updateSize(event);
+            });
+            const finish = event => {
+                if (!this.active || this.active.pointerId !== event.pointerId) return;
+                this.saveSize();
+                this.cleanup();
+            };
+            splitter.addEventListener('pointerup', finish);
+            splitter.addEventListener('pointercancel', finish);
+            splitter.addEventListener('lostpointercapture', event => {
+                if (this.active?.pointerId === event.pointerId) this.cleanup();
+            });
+        },
 
-        config.splitter.classList.add('dragging');
+        updateSize(event) {
+            const active = this.active;
+            const position = active.direction === 'horizontal' ? event.clientX : event.clientY;
+            const containerRect = active.container.getBoundingClientRect();
+            const containerSize = active.direction === 'horizontal' ? containerRect.width : containerRect.height;
+            const maximum = Math.min(active.maxSize, Math.max(active.minSize, containerSize - 100));
+            const size = Math.max(active.minSize, Math.min(maximum,
+                active.startSize + position - active.startPosition));
+            if (active.direction === 'horizontal') {
+                active.panel.style.width = `${size}px`;
+            } else {
+                active.panel.style.height = `${size}px`;
+            }
+            active.panel.style.flex = '0 0 auto';
+            active.panel.style.minWidth = active.direction === 'horizontal' ? '0' : '';
+            active.panel.style.minHeight = active.direction === 'vertical' ? '0' : '';
+        },
 
-        // Obtener tamaño actual del panel
-        const rect = config.panel.getBoundingClientRect();
-        this.startSize = config.direction === 'horizontal' ? rect.width : rect.height;
+        saveSize() {
+            if (!this.active?.settingKey) return;
+            const active = this.active;
+            const panelRect = active.panel.getBoundingClientRect();
+            const containerRect = active.container.getBoundingClientRect();
+            const size = active.direction === 'horizontal' ? panelRect.width : panelRect.height;
+            const total = active.direction === 'horizontal' ? containerRect.width : containerRect.height;
+            const percentage = Math.max(5, Math.min(95, size / total * 100));
+            AppConfig.setMultiple({
+                panelSizes: { ...AppConfig.get('panelSizes'), [active.settingKey]: percentage }
+            });
+        },
 
-        // Posición inicial del mouse
-        this.startPos = config.direction === 'horizontal' ? e.clientX : e.clientY;
+        applySavedSizes() {
+            const sizes = AppConfig.get('panelSizes');
+            if (!sizes) return;
+            if (window.innerWidth > 768) {
+                document.querySelector('.panel-left').style.width = `${sizes.left}%`;
+            }
+            document.getElementById('sidebar-panel').style.height = `${sizes.sidebarHeight}%`;
+            document.getElementById('preview-panel').style.height = `${sizes.previewHeight}%`;
+        },
 
-        document.body.style.cursor = config.direction === 'horizontal' ? 'col-resize' : 'row-resize';
-        document.body.style.userSelect = 'none';
-        document.body.style.pointerEvents = 'none';
-    },
-
-    /**
-     * Maneja el movimiento del mouse
-     */
-    onMouseMove(e) {
-        if (!this.isDragging || !this.activeSplitter) return;
-        e.preventDefault();
-        this.updateSize(e.clientX, e.clientY);
-    },
-
-    /**
-     * Actualiza el tamaño del panel
-     */
-    updateSize(clientX, clientY) {
-        const config = this.activeSplitter;
-        const currentPos = this.direction === 'horizontal' ? clientX : clientY;
-        const delta = currentPos - this.startPos;
-        let newSize = this.startSize + delta;
-
-        // Limitar tamaño
-        newSize = Math.max(config.minSize, Math.min(config.maxSize, newSize));
-
-        // Aplicar nuevo tamaño
-        if (this.direction === 'horizontal') {
-            config.panel.style.width = `${newSize}px`;
-            config.panel.style.flex = '0 0 auto';
-            config.panel.style.minWidth = 'unset';
-        } else {
-            config.panel.style.height = `${newSize}px`;
-            config.panel.style.flex = '0 0 auto';
-            config.panel.style.minHeight = 'unset';
+        cleanup() {
+            if (this.active) this.active.splitter.classList.remove('dragging');
+            this.active = null;
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
         }
+    };
 
-        // Disparar evento de resize para actualizar canvas
-        window.dispatchEvent(new Event('resize'));
-    },
-
-    /**
-     * Finaliza el arrastre
-     */
-    onMouseUp() {
-        if (!this.isDragging) return;
-
-        if (this.activeSplitter && this.activeSplitter.splitter) {
-            this.activeSplitter.splitter.classList.remove('dragging');
-        }
-
-        this.isDragging = false;
-        this.activeSplitter = null;
-
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
-        document.body.style.pointerEvents = '';
-    }
-};
-
-// Inicializar al cargar
-document.addEventListener('DOMContentLoaded', () => {
-    SplitterSystem.init();
-});
+    document.addEventListener('DOMContentLoaded', () => SplitterSystem.init());
+    window.addEventListener('blur', () => SplitterSystem.cleanup());
+    root.SplitterSystem = SplitterSystem;
+})(globalThis);

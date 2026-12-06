@@ -1,202 +1,201 @@
-/**
- * Utilidades para manejo de cookies
- * Almacenamiento local de configuración sin terceros
- */
+/* Persistencia local y validación transaccional de configuración. */
+(function (root) {
+    'use strict';
 
-const Cookies = {
-    /**
-     * Establece una cookie
-     * @param {string} name - Nombre de la cookie
-     * @param {string} value - Valor a guardar
-     * @param {number} days - Días de expiración (default: 365)
-     */
-    set(name, value, days = 365) {
-        const date = new Date();
-        date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
-        const expires = `expires=${date.toUTCString()}`;
-        document.cookie = `${name}=${encodeURIComponent(value)};${expires};path=/;SameSite=Strict`;
-    },
-
-    /**
-     * Obtiene el valor de una cookie
-     * @param {string} name - Nombre de la cookie
-     * @returns {string|null} - Valor de la cookie o null
-     */
-    get(name) {
-        const nameEQ = `${name}=`;
-        const ca = document.cookie.split(';');
-        for (let i = 0; i < ca.length; i++) {
-            let c = ca[i].trim();
-            if (c.indexOf(nameEQ) === 0) {
-                return decodeURIComponent(c.substring(nameEQ.length));
+    const Cookies = {
+        set(name, value, days = 365) {
+            const date = new Date(Date.now() + days * 86400000);
+            document.cookie = `${name}=${encodeURIComponent(value)};expires=${date.toUTCString()};path=/;SameSite=Strict`;
+        },
+        get(name) {
+            const prefix = `${name}=`;
+            for (const entry of document.cookie.split(';')) {
+                const cookie = entry.trim();
+                if (cookie.startsWith(prefix)) {
+                    try {
+                        return decodeURIComponent(cookie.slice(prefix.length));
+                    } catch (error) {
+                        console.warn('Cookie mal codificada descartada:', name);
+                        return null;
+                    }
+                }
             }
-        }
-        return null;
-    },
-
-    /**
-     * Elimina una cookie
-     * @param {string} name - Nombre de la cookie
-     */
-    delete(name) {
-        document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;`;
-    },
-
-    /**
-     * Guarda un objeto como JSON en una cookie
-     * @param {string} name - Nombre de la cookie
-     * @param {object} obj - Objeto a guardar
-     * @param {number} days - Días de expiración
-     */
-    setObject(name, obj, days = 365) {
-        this.set(name, JSON.stringify(obj), days);
-    },
-
-    /**
-     * Obtiene un objeto desde una cookie
-     * @param {string} name - Nombre de la cookie
-     * @returns {object|null} - Objeto parseado o null
-     */
-    getObject(name) {
-        const value = this.get(name);
-        if (value) {
+            return null;
+        },
+        delete(name) {
+            document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;SameSite=Strict`;
+        },
+        setObject(name, object, days = 365) {
+            this.set(name, JSON.stringify(object), days);
+        },
+        getObject(name) {
+            const value = this.get(name);
+            if (!value) return null;
             try {
                 return JSON.parse(value);
-            } catch (e) {
-                console.error('Error parsing cookie:', e);
+            } catch (error) {
+                console.warn('JSON de configuración local inválido:', error);
                 return null;
             }
         }
-        return null;
-    }
-};
+    };
 
-/**
- * Configuración de la aplicación
- * Maneja todas las preferencias del usuario
- */
-const AppConfig = {
-    // Valores por defecto
-    defaults: {
+    const DEFAULTS = {
         previewResolution: 512,
         realtimeResolution: 256,
-        updateInterval: 200,
+        updateInterval: 50,
         accentColor: '#9b59b6',
-        panelSizes: {
-            left: 35,
-            sidebarHeight: 45,
-            previewHeight: 60
+        panelSizes: { left: 35, sidebarHeight: 45, previewHeight: 60 }
+    };
+    const RESOLUTIONS = {
+        previewResolution: [256, 512, 1024],
+        realtimeResolution: [128, 256, 512]
+    };
+    const STORAGE_KEY = 'noise_studio_config';
+    const LEGACY_STORAGE_KEY = 'png_config';
+    const CONFIG_VERSION = 2;
+
+    function cloneDefaults() {
+        return JSON.parse(JSON.stringify(DEFAULTS));
+    }
+
+    function sanitizeSettings(input, strict = false) {
+        const result = cloneDefaults();
+        if (!input || typeof input !== 'object' || Array.isArray(input)) return result;
+        for (const [key, allowed] of Object.entries(RESOLUTIONS)) {
+            if (input[key] === undefined) continue;
+            if (allowed.includes(input[key])) result[key] = input[key];
+            else if (strict) throw new Error(`Valor inválido para ${key}`);
         }
-    },
+        if (input.updateInterval !== undefined) {
+            const valid = Number.isSafeInteger(input.updateInterval) && input.updateInterval >= 5 && input.updateInterval <= 1000;
+            if (valid) result.updateInterval = input.updateInterval;
+            else if (strict) throw new Error('Intervalo de actualización inválido');
+        }
+        if (input.accentColor !== undefined) {
+            if (typeof input.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(input.accentColor)) {
+                result.accentColor = input.accentColor;
+            } else if (strict) throw new Error('Color de acento inválido');
+        }
+        if (input.panelSizes && typeof input.panelSizes === 'object') {
+            for (const key of Object.keys(result.panelSizes)) {
+                const value = input.panelSizes[key];
+                if (typeof value === 'number' && Number.isFinite(value) && value >= 5 && value <= 95) {
+                    result.panelSizes[key] = value;
+                }
+            }
+        }
+        return result;
+    }
 
-    // Configuración actual
-    current: {},
+    function sanitizeExport(input) {
+        if (!input || typeof input !== 'object') return null;
+        const { width, height, format, channels } = input;
+        if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
+            width > 22000 || height > 22000) {
+            throw new Error('Resolución de exportación inválida');
+        }
+        if (!['png', 'jpg', 'bmp'].includes(format)) throw new Error('Formato de exportación inválido');
+        if (!channels || ![channels.r, channels.g, channels.b].every(value => typeof value === 'boolean') ||
+            (!channels.r && !channels.g && !channels.b)) {
+            throw new Error('Canales de exportación inválidos');
+        }
+        return { width, height, format, channels: { r: channels.r, g: channels.g, b: channels.b } };
+    }
 
-    /**
-     * Carga la configuración desde cookies
-     */
-    load() {
-        const saved = Cookies.getObject('png_config');
-        this.current = { ...this.defaults, ...saved };
-        this.apply();
-        return this.current;
-    },
+    const AppConfig = {
+        defaults: DEFAULTS,
+        current: cloneDefaults(),
 
-    /**
-     * Guarda la configuración actual en cookies
-     */
-    save() {
-        Cookies.setObject('png_config', this.current);
-    },
-
-    /**
-     * Obtiene un valor de configuración
-     * @param {string} key - Clave de configuración
-     * @returns {*} - Valor
-     */
-    get(key) {
-        return this.current[key] !== undefined ? this.current[key] : this.defaults[key];
-    },
-
-    /**
-     * Establece un valor de configuración
-     * @param {string} key - Clave de configuración
-     * @param {*} value - Valor
-     */
-    set(key, value) {
-        this.current[key] = value;
-        this.save();
-    },
-
-    /**
-     * Establece múltiples valores
-     * @param {object} settings - Objeto con configuraciones
-     */
-    setMultiple(settings) {
-        this.current = { ...this.current, ...settings };
-        this.save();
-    },
-
-    /**
-     * Restablece a valores por defecto
-     */
-    reset() {
-        this.current = { ...this.defaults };
-        this.save();
-        this.apply();
-    },
-
-    /**
-     * Aplica la configuración a la UI
-     */
-    apply() {
-        // Aplicar color de acento
-        const root = document.documentElement;
-        root.style.setProperty('--accent-color', this.current.accentColor);
-        
-        // Calcular color hover (más oscuro)
-        const hex = this.current.accentColor.replace('#', '');
-        const r = Math.max(0, parseInt(hex.substr(0, 2), 16) - 30);
-        const g = Math.max(0, parseInt(hex.substr(2, 2), 16) - 30);
-        const b = Math.max(0, parseInt(hex.substr(4, 2), 16) - 30);
-        const hoverColor = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-        root.style.setProperty('--accent-hover', hoverColor);
-
-        // Calcular color claro (más brillante)
-        const rl = Math.min(255, parseInt(hex.substr(0, 2), 16) + 60);
-        const gl = Math.min(255, parseInt(hex.substr(2, 2), 16) + 60);
-        const bl = Math.min(255, parseInt(hex.substr(4, 2), 16) + 60);
-        const lightColor = `#${rl.toString(16).padStart(2, '0')}${gl.toString(16).padStart(2, '0')}${bl.toString(16).padStart(2, '0')}`;
-        root.style.setProperty('--accent-light', lightColor);
-    },
-
-    /**
-     * Exporta la configuración a un objeto JSON
-     * @returns {object} - Configuración completa
-     */
-    export() {
-        return {
-            config: this.current,
-            generator: window.NoiseAPI ? window.NoiseAPI.getCurrentConfig() : null,
-            timestamp: new Date().toISOString()
-        };
-    },
-
-    /**
-     * Importa configuración desde un objeto
-     * @param {object} data - Datos a importar
-     */
-    import(data) {
-        if (data.config) {
-            this.current = { ...this.defaults, ...data.config };
+        load() {
+            const stored = Cookies.getObject(STORAGE_KEY);
+            let settings = stored?.version === CONFIG_VERSION ? stored.settings : null;
+            if (!settings) {
+                // Migración desde el formato antiguo. El intervalo de 200 ms era
+                // el valor por defecto anterior, no una elección del usuario.
+                const legacy = Cookies.getObject(LEGACY_STORAGE_KEY);
+                if (legacy) {
+                    settings = { ...legacy };
+                    if (settings.updateInterval === 200) delete settings.updateInterval;
+                    Cookies.delete(LEGACY_STORAGE_KEY);
+                }
+            }
+            this.current = sanitizeSettings(settings);
             this.save();
             this.apply();
+            return this.current;
+        },
+        save() {
+            try {
+                Cookies.setObject(STORAGE_KEY, { version: CONFIG_VERSION, settings: this.current });
+                return true;
+            } catch (error) {
+                console.warn('No se pudo guardar la configuración local:', error);
+                return false;
+            }
+        },
+        get(key) {
+            return this.current[key] !== undefined ? this.current[key] : this.defaults[key];
+        },
+        set(key, value) {
+            this.current = sanitizeSettings({ ...this.current, [key]: value }, true);
+            this.save();
+        },
+        setMultiple(settings) {
+            this.current = sanitizeSettings({ ...this.current, ...settings }, true);
+            this.save();
+        },
+        reset() {
+            this.current = cloneDefaults();
+            this.save();
+            this.apply();
+        },
+        apply() {
+            const color = this.current.accentColor;
+            const rootStyle = document.documentElement.style;
+            rootStyle.setProperty('--accent-color', color);
+            const channels = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
+            const darker = channels.map(value => Math.max(0, value - 30));
+            const lighter = channels.map(value => Math.min(255, value + 60));
+            const hex = values => `#${values.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+            rootStyle.setProperty('--accent-hover', hex(darker));
+            rootStyle.setProperty('--accent-light', hex(lighter));
+        },
+        export(exportSettings = null) {
+            return {
+                version: 1,
+                config: JSON.parse(JSON.stringify(this.current)),
+                generator: root.NoiseAPI?.getCurrentConfig() || null,
+                export: exportSettings,
+                timestamp: new Date().toISOString()
+            };
+        },
+        import(data) {
+            if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                throw new Error('El archivo no contiene una configuración válida');
+            }
+            const settings = sanitizeSettings(data.config, true);
+            const exportSettings = sanitizeExport(data.export);
+            let generatorConfig = null;
+            if (data.generator !== null && data.generator !== undefined) {
+                const { type, options } = data.generator;
+                const generator = typeof type === 'string' ? root.NoiseAPI?.getGenerator(type) : null;
+                if (!generator || !options || typeof options !== 'object' || Array.isArray(options)) {
+                    throw new Error('Generador de la configuración desconocido o inválido');
+                }
+                generatorConfig = {
+                    type,
+                    options: NoiseCore.validateGroups(generator.getParameterGroups(), options)
+                };
+            }
+            this.current = settings;
+            this.save();
+            this.apply();
+            return { generator: generatorConfig, export: exportSettings };
         }
-        return data.generator || null;
-    }
-};
+    };
 
-// Inicializar al cargar
-document.addEventListener('DOMContentLoaded', () => {
-    AppConfig.load();
-});
+    root.Cookies = Cookies;
+    root.AppConfig = AppConfig;
+    document.addEventListener('DOMContentLoaded', () => AppConfig.load());
+})(globalThis);

@@ -18,6 +18,10 @@
                 <div class="loading-bar" id="loading-bar"></div>
             </div>
             <p id="loading-text">0%</p>
+            <div class="loading-privacy">
+                <i class="fas fa-shield-alt"></i>
+                <span>Privacidad: configuración local en cookies, sin cookies de terceros ni espionaje. Los iconos vienen de cdnjs; las texturas se generan y exportan localmente.</span>
+            </div>
         </div>
     </div>
 
@@ -68,7 +72,7 @@
                     
                     <!-- Splitter horizontal -->
                      
-                    <div class="splitter split-horizontal-handle" id="splitter-left"></div>
+                    <div class="splitter split-vertical-handle" id="splitter-left"></div>
                     
                     <!-- Panel de opciones -->
                     <div class="panel options-panel" id="options-panel">
@@ -87,7 +91,7 @@
             </div>
             
             <!-- Splitter vertical -->
-            <div class="splitter split-vertical-handle" id="splitter-main"></div>
+            <div class="splitter split-horizontal-handle" id="splitter-main"></div>
             
             <!-- Panel derecho (Preview + Export) -->
             <div class="panel-right">
@@ -98,11 +102,14 @@
                             <i class="fas fa-eye"></i>
                             <span>Previsualización</span>
                             <div class="preview-controls">
-                                <button class="icon-btn small" id="realtime-toggle" title="Activar/Desactivar tiempo real">
+                                <button class="icon-btn small" id="realtime-toggle" title="Activar/Desactivar tiempo real" aria-label="Activar o desactivar tiempo real" aria-pressed="true">
                                     <i class="fas fa-sync-alt"></i>
                                 </button>
                                 <button class="icon-btn small" id="refresh-preview" title="Recargar previsualización">
                                     <i class="fas fa-redo"></i>
+                                </button>
+                                <button class="icon-btn small" id="mosaic-toggle" title="Mosaico 3×3" aria-label="Mostrar mosaico 3×3" aria-pressed="false">
+                                    <i class="fas fa-th"></i>
                                 </button>
                                 <button class="icon-btn small" id="reset-view" title="Resetear vista">
                                     <i class="fas fa-compress-arrows-alt"></i>
@@ -116,7 +123,7 @@
                     </div>
                     
                     <!-- Splitter horizontal -->
-                    <div class="splitter split-horizontal-handle" id="splitter-right"></div>
+                    <div class="splitter split-vertical-handle" id="splitter-right"></div>
                     
                     <!-- Panel de exportación -->
                     <div class="panel export-panel" id="export-panel">
@@ -139,9 +146,9 @@
                                     <button class="preset-btn" data-res="1024">1K</button>
                                     <button class="preset-btn" data-res="2048">2K</button>
                                     <button class="preset-btn" data-res="4096">4K</button>
-                                    <button class="preset-btn" data-res="8192">8K</button>
-                                    <button class="preset-btn" data-res="16384">16K</button>
-                                    <button class="preset-btn" data-res="22000">21K</button>
+                                    <button class="preset-btn" data-res="8192" title="Uso intensivo de memoria">8K</button>
+                                    <button class="preset-btn" data-res="16384" title="Supera el máximo seguro de exportación">16K</button>
+                                    <button class="preset-btn" data-res="22000" title="Supera el máximo seguro de exportación">21K</button>
                                 </div>
                                 <div class="custom-resolution">
                                     <label>Personalizado:</label>
@@ -149,6 +156,7 @@
                                     <span>×</span>
                                     <input type="number" id="custom-height" placeholder="Alto" min="1" max="22000" value="1024">
                                 </div>
+                                <div class="resolution-warning" id="resolution-warning" role="status" hidden></div>
                             </div>
                             
                             <!-- Formato -->
@@ -208,6 +216,7 @@
                                     <div class="progress-fill" id="progress-fill"></div>
                                 </div>
                                 <span id="progress-text">0%</span>
+                                <button class="btn secondary export-cancel-btn" id="cancel-export" type="button">Cancelar</button>
                             </div>
                             
                             <!-- Botón exportar -->
@@ -258,8 +267,8 @@
                         Intervalo de actualización (ms)
                     </label>
                     <div class="slider-with-value">
-                        <input type="range" id="update-interval" min="50" max="1000" value="200" step="50">
-                        <span id="update-interval-value">200ms</span>
+                        <input type="range" id="update-interval" min="5" max="1000" value="50" step="5">
+                        <span id="update-interval-value">50ms</span>
                     </div>
                 </div>
                 <div class="setting-item">
@@ -274,7 +283,7 @@
                 </div>
                 <div class="privacy-notice">
                     <i class="fas fa-shield-alt"></i>
-                    <p><strong>Aviso de privacidad:</strong> Solo se guarda configuración local en cookies del navegador. No hay servicios de terceros.</p>
+                    <p><strong>Privacidad:</strong> La configuración se guarda localmente en cookies. No hay cookies de terceros ni ningún tipo de espionaje. Los iconos se cargan desde cdnjs; las texturas se generan y exportan localmente.</p>
                 </div>
             </div>
             <div class="modal-footer">
@@ -289,11 +298,20 @@
     <script src="js/utils/monitor.js"></script>
     <script src="js/utils/splitters.js"></script>
     <script src="js/utils/ui.js"></script>
+    <script src="js/core/noise-utils.js"></script>
+    <script src="js/core/noise-engine.js"></script>
+    <script src="js/core/renderer.js"></script>
     <script src="js/noise-api.js"></script>
+    <script src="js/generators/common.js"></script>
     <script src="js/generators/perlin.js"></script>
     <script src="js/generators/simplex.js"></script>
     <script src="js/generators/voronoi.js"></script>
     <script src="js/generators/random.js"></script>
+    <script src="js/generators/value.js"></script>
+    <script src="js/generators/marble.js"></script>
+    <script src="js/generators/wave.js"></script>
+    <script src="js/generators/curl.js"></script>
+    <script src="js/generators/gabor.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>
